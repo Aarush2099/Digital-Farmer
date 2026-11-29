@@ -1,6 +1,6 @@
 # Digital Farmer
 
-Leaf disease detection with a FastAPI API and a Streamlit UI. The detector sends a leaf image to a Llama vision model on Groq and asks it to identify a disease, estimate severity, and suggest treatment.
+Leaf disease detection with a FastAPI API and a Streamlit UI. The detector sends a leaf image to a vision model on Groq and asks it to identify a disease, estimate severity, and suggest treatment.
 
 Hosted Streamlit app: [https://digital-farmer-2bcgdkrfhtf5kqwzj67mye.streamlit.app/](https://digital-farmer-2bcgdkrfhtf5kqwzj67mye.streamlit.app/)
 
@@ -23,13 +23,9 @@ Commands below are run from the repository root. There is no `Front/` directory.
 | `Media/brown-spot-4 (1).jpg` | Sample image used by `test_api.py`. |
 | `.devcontainer/` | Dev container that starts `streamlit run main.py` on port 8501. |
 
-The Streamlit page does not call the local API. It posts the upload to the host hardcoded in `main.py`:
+The Streamlit page runs `LeafDiseaseDetector` in-process; it does not need the FastAPI service.
 
-```text
-http://leaf-diseases-detect.vercel.app/disease-detection-file
-```
-
-`GROQ_API_KEY` is required for `Leaf Disease/main.py` and for `uvicorn app:app`. The Streamlit process does not read it.
+`GROQ_API_KEY` is required by the Streamlit app, `Leaf Disease/main.py` and `uvicorn app:app`. Streamlit reads it from `st.secrets` (`.streamlit/secrets.toml` locally, or the app's Secrets settings on Streamlit Community Cloud) and falls back to the environment.
 
 ## Setup
 
@@ -63,7 +59,7 @@ Set `GROQ_API_KEY` in that file. `.env.example` uses the placeholder `your_groq_
 
 `LeafDiseaseDetector` loads that key with `python-dotenv` and uses these constants from `Leaf Disease/main.py`:
 
-- model: `meta-llama/llama-4-scout-17b-16e-instruct`
+- model: `qwen/qwen3.8-27b` (override with `GROQ_MODEL`)
 - temperature: `0.3`
 - max completion tokens: `1024`
 
@@ -85,7 +81,7 @@ Streamlit UI, from the repository root:
 streamlit run main.py
 ```
 
-Open [http://localhost:8501](http://localhost:8501). Analysis requests go to `http://leaf-diseases-detect.vercel.app`, not to a local `uvicorn` process.
+Open [http://localhost:8501](http://localhost:8501). Uploads are analyzed in the Streamlit process (5 MB limit).
 
 Local API, from the repository root, with `GROQ_API_KEY` set:
 
@@ -108,7 +104,7 @@ uvicorn app:app --reload --host 0.0.0.0 --port 8000
 }
 ```
 
-`POST /disease-detection-file` accepts `multipart/form-data` with a `file` field. The handler passes the bytes to `utils.convert_image_to_base64_and_test`, which calls `LeafDiseaseDetector.analyze_leaf_image_base64`. The detector sends the image to Groq as a JPEG data URL and parses a JSON object into `DiseaseAnalysisResult`.
+`POST /disease-detection-file` accepts `multipart/form-data` with a `file` field (images only, up to 5 MB). The handler passes the bytes to `utils.convert_image_to_base64_and_test`, which calls `LeafDiseaseDetector.analyze_leaf_image_base64`. The detector sends the image to Groq as a data URL with the upload's MIME type and parses a JSON object into `DiseaseAnalysisResult`.
 
 Fields on that result:
 
