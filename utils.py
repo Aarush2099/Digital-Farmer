@@ -16,11 +16,12 @@ sys.path.insert(0, str(Path(__file__).parent / "Leaf Disease"))
 try:
     from main import LeafDiseaseDetector
 except ImportError as e:
-    print(f'{{"error": "Could not import LeafDiseaseDetector: {str(e)}"}}')
-    sys.exit(1)
+    # Raise instead of sys.exit() so importing this module never kills the
+    # FastAPI or Streamlit process.
+    raise ImportError(f"Could not import LeafDiseaseDetector: {e}") from e
 
 
-def test_with_base64_data(base64_image_string: str):
+def test_with_base64_data(base64_image_string: str, mime_type: str = "image/jpeg"):
     """
     Test disease detection with base64 image data
 
@@ -29,7 +30,7 @@ def test_with_base64_data(base64_image_string: str):
     """
     try:
         detector = LeafDiseaseDetector()
-        result = detector.analyze_leaf_image_base64(base64_image_string)
+        result = detector.analyze_leaf_image_base64(base64_image_string, mime_type=mime_type)
         print(json.dumps(result, indent=2))
         return result
     except Exception as e:
@@ -37,7 +38,7 @@ def test_with_base64_data(base64_image_string: str):
         return None
 
 
-def convert_image_to_base64_and_test(image_bytes: bytes):
+def convert_image_to_base64_and_test(image_bytes: bytes, mime_type: str = "image/jpeg"):
     """
     Convert image bytes to base64 and test it
 
@@ -51,7 +52,7 @@ def convert_image_to_base64_and_test(image_bytes: bytes):
 
         base64_string = base64.b64encode(image_bytes).decode('utf-8')
         print(f"Converted image to base64 ({len(base64_string)} characters)")
-        return test_with_base64_data(base64_string)
+        return test_with_base64_data(base64_string, mime_type=mime_type)
     except Exception as e:
         print(f'{{"error": "{str(e)}"}}')
         return None
@@ -59,8 +60,9 @@ def convert_image_to_base64_and_test(image_bytes: bytes):
 
 def main():
     """Test with base64 conversion"""
-    image_path = "Media/brown-spot-4 (1).jpg"
-    convert_image_to_base64_and_test(image_path)
+    image_path = Path(sys.argv[1] if len(sys.argv) > 1 else "Media/brown-spot-4 (1).jpg")
+    mime_type = "image/png" if image_path.suffix.lower() == ".png" else "image/jpeg"
+    convert_image_to_base64_and_test(image_path.read_bytes(), mime_type=mime_type)
 
 
 if __name__ == "__main__":
