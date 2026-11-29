@@ -3,7 +3,7 @@ import json
 import logging
 import sys
 from typing import Dict, Optional, List
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from groq import Groq
@@ -38,7 +38,8 @@ class DiseaseAnalysisResult:
     symptoms: List[str]
     possible_causes: List[str]
     treatment: List[str]
-    analysis_timestamp: str = datetime.now().astimezone().isoformat()
+    analysis_timestamp: str = field(
+        default_factory=lambda: datetime.now().astimezone().isoformat())
 
 
 class LeafDiseaseDetector:
@@ -83,7 +84,9 @@ class LeafDiseaseDetector:
         ...     print("Healthy leaf detected")
     """
 
-    MODEL_NAME = "meta-llama/llama-4-scout-17b-16e-instruct"
+    # Llama 4 Scout was shut down on Groq in July 2026; Qwen 3.8 27B is Groq's
+    # current vision model. Override with GROQ_MODEL.
+    MODEL_NAME = os.environ.get("GROQ_MODEL", "qwen/qwen3.8-27b")
     DEFAULT_TEMPERATURE = 0.3
     DEFAULT_MAX_TOKENS = 1024
 
@@ -168,7 +171,8 @@ class LeafDiseaseDetector:
 
     def analyze_leaf_image_base64(self, base64_image: str,
                                   temperature: float = None,
-                                  max_tokens: int = None) -> Dict:
+                                  max_tokens: int = None,
+                                  mime_type: str = "image/jpeg") -> Dict:
         """
         Analyze base64 encoded image data for leaf diseases and return JSON result.
 
@@ -201,7 +205,10 @@ class LeafDiseaseDetector:
 
             # Clean base64 string (remove data URL prefix if present)
             if base64_image.startswith('data:'):
-                base64_image = base64_image.split(',', 1)[1]
+                header, base64_image = base64_image.split(',', 1)
+                mime_type = header[5:].split(';', 1)[0] or mime_type
+            if not mime_type.startswith('image/'):
+                raise ValueError(f"Unsupported file type: {mime_type}")
 
             # Prepare request parameters
             temperature = temperature or self.DEFAULT_TEMPERATURE
@@ -221,7 +228,7 @@ class LeafDiseaseDetector:
                             {
                                 "type": "image_url",
                                 "image_url": {
-                                    "url": f"data:image/jpeg;base64,{base64_image}"
+                                    "url": f"data:{mime_type};base64,{base64_image}"
                                 }
                             }
                         ]
@@ -232,6 +239,7 @@ class LeafDiseaseDetector:
                 top_p=1,
                 stream=False,
                 stop=None,
+                response_format={"type": "json_object"},
             )
 
             logger.info("API request completed successfully")
@@ -258,6 +266,9 @@ class LeafDiseaseDetector:
         try:
             # Clean up response - remove markdown code blocks if present
             cleaned_response = response_content.strip()
+            # Drop any reasoning block a thinking model may prepend
+            if '</think>' in cleaned_response:
+                cleaned_response = cleaned_response.split('</think>', 1)[1].strip()
             if cleaned_response.startswith('```json'):
                 cleaned_response = cleaned_response.replace(
                     '```json', '').replace('```', '').strip()
