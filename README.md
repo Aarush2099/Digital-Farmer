@@ -25,7 +25,7 @@ The detector itself lives in `Leaf Disease/main.py`. It calls a Groq vision mode
 
 ## How it works
 
-1. The Streamlit page or the API accepts an image (the API handler does not itself check type or size; the Streamlit uploader limits uploads to `jpg`, `jpeg`, and `png`, at 5 MB).
+1. The Streamlit page or the API accepts an image (the API handler rejects non-image MIME types with 415 and uploads over 5 MB with 413; the Streamlit uploader allows `jpg`, `jpeg`, and `png` up to 5 MB).
 2. `utils.convert_image_to_base64_and_test` turns the bytes into a data URL and calls `LeafDiseaseDetector.analyze_leaf_image_base64`.
 3. The detector sends the image to Groq and asks for a JSON object with `disease_detected`, `disease_name`, `disease_type`, `severity`, `confidence`, `symptoms`, `possible_causes`, `treatment`, and `analysis_timestamp`.
 4. The prompt treats `disease_type` as a label such as `fungal`, `bacterial`, `viral`, `pest`, `nutrient deficiency`, `healthy`, or `invalid_image` if the upload is not a leaf. Severity is `mild`, `moderate`, `severe`, or `none`. These are instructions to the model, not a fixed catalog of diseases.
@@ -43,7 +43,6 @@ A detection result is only as good as the model and the prompt; the tests above 
 ## What's next
 
 - Point `LeafDiseaseDetector` at `AppConfig` so the `.env.example` model settings actually apply.
-- Validate file type and size in `app.py` the same way the Streamlit uploader does.
 - Keep the Streamlit Community Cloud `GROQ_API_KEY` secret set so the hosted demo can return a real result.
 
 
@@ -163,7 +162,7 @@ Fields on that result:
 
 The prompt asks for `disease_type` values such as `fungal`, `bacterial`, `viral`, `pest`, `nutrient deficiency`, or `healthy`. If the image is not a leaf, the prompt asks for `disease_type` of `invalid_image`. Severity values in the prompt are `mild`, `moderate`, `severe`, or `none`. These are instructions to the model, not a fixed catalog of diseases.
 
-The Streamlit uploader allows `jpg`, `jpeg`, and `png`. `Leaf Disease/config.py` lists `.jpg`, `.jpeg`, `.png`, `.bmp`, and `.tiff`. `app.py` does not check the file type or size.
+The Streamlit uploader allows `jpg`, `jpeg`, and `png` up to 5 MB. `Leaf Disease/config.py` lists `.jpg`, `.jpeg`, `.png`, `.bmp`, and `.tiff`. `app.py` rejects non-image MIME types with 415 and uploads larger than 5 MB with 413.
 
 ## Test the local API
 
