@@ -9,6 +9,7 @@ from datetime import datetime
 from groq import Groq
 from dotenv import load_dotenv
 
+load_dotenv()
 
 # Configure logging
 logging.basicConfig(level=logging.INFO,
@@ -108,7 +109,6 @@ class LeafDiseaseDetector:
         Note:
             Ensure your .env file contains GROQ_API_KEY or pass it directly.
         """
-        load_dotenv()
         self.api_key = api_key or os.environ.get("GROQ_API_KEY")
         if not self.api_key:
             raise ValueError("GROQ_API_KEY not found in environment variables")
