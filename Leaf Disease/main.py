@@ -211,7 +211,8 @@ class LeafDiseaseDetector:
                 raise ValueError(f"Unsupported file type: {mime_type}")
 
             # Prepare request parameters
-            temperature = temperature or self.DEFAULT_TEMPERATURE
+            if temperature is None:
+                temperature = self.DEFAULT_TEMPERATURE
             max_tokens = max_tokens or self.DEFAULT_MAX_TOKENS
 
             # Make API request
